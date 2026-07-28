@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중학 국어 낱말 퍼즐</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --secondary: #f5a623;
+            --bg: #f8f9fa;
+            --cell-size: 55px;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #333;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+
+        p.subtitle {
+            color: #666;
+            margin-top: 0;
+            margin-bottom: 20px;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        /* 퍼즐 판 스타일 */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(5, var(--cell-size));
+            grid-template-rows: repeat(5, var(--cell-size));
+            gap: 4px;
+            background-color: #ccc;
+            padding: 6px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: #fff;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 4px;
+        }
+
+        .cell.blocked {
+            background-color: #34495e;
+        }
+
+        .cell-number {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .cell input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            background: transparent;
+            outline: none;
+            text-transform: uppercase;
+        }
+
+        .cell input:focus {
+            background-color: #e8f0fe;
+        }
+
+        /* 힌트 및 사이드바 스타일 */
+        .sidebar {
+            flex: 1;
+            min-width: 300px;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .hint-card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--primary);
+        }
+
+        .hint-card h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--primary);
+            font-size: 16px;
+        }
+
+        .hint-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .hint-list li {
+            margin-bottom: 12px;
+            line-height: 1.4;
+            font-size: 14px;
+        }
+
+        .hint-list strong {
+            color: #2c3e50;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-check {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-check:hover {
+            background-color: #357abd;
+        }
+
+        .btn-reset {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background-color: #c0392b;
+        }
+
+        #result-message {
+            font-weight: bold;
+            text-align: center;
+            font-size: 16px;
+            min-height: 24px;
+        }
+
+        @media (max-width: 600px) {
+            :root {
+                --cell-size: 45px;
+            }
+            .main-container {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📚 중학 국어 십자말풀이</h1>
+    <p class="subtitle">알맞은 단어를 채워 넣고 정답을 확인해보세요!</p>
+
+    <div class="main-container">
+        <!-- 퍼즐 그리드 -->
+        <div class="grid-container" id="grid"></div>
+
+        <!-- 힌트 및 버튼 영역 -->
+        <div class="sidebar">
+            <div class="hint-card">
+                <h3>➡️ 가로 열쇠</h3>
+                <ul class="hint-list" id="across-hints"></ul>
+            </div>
+
+            <div class="hint-card" style="border-left-color: var(--secondary);">
+                <h3 style="color: var(--secondary);">⬇️ 세로 열쇠</h3>
+                <ul class="hint-list" id="down-hints"></ul>
+            </div>
+
+            <div class="controls">
+                <button class="btn-check" onclick="checkAnswers()">정답 확인</button>
+                <button class="btn-reset" onclick="resetGrid()">다시하기</button>
+            </div>
+
+            <div id="result-message"></div>
+        </div>
+    </div>
+
+    <script>
+        // 5x5 그리드 구성 데이터
+        // 0: 빈 칸(벽), 객체: { char: 정답글자, num: 번호(선택) }
+        const gridData = [
+            [{char:'공', num:1}, {char:'감', num:2}, {char:'적'}, {char:'듣'}, {char:'기'}],
+            [0,                 {char:'운'},        0,          0,          0         ],
+            [{char:'역', num:3}, {char:'율'},        {char:'감'}, 0,          0         ],
+            [{char:'지'},        0,                 0,          0,          0         ],
+            [{char:'성'},        0,                 0,          0,          0         ]
+        ];
+
+        // 힌트 데이터
+        const hints = {
+            across: [
+                { num: 1, text: "상대방의 감정이나 의견에 마음으로 함께 느끼며 듣는 태도." },
+                { num: 3, text: "시에서 운율에 의해 느껴지는 음악적인 감각이나 기분." }
+            ],
+            down: [
+                { num: 1, text: "글을 쓸 때 독자나 상황을 고려하여 주제를 깊이 파악하는 능력 또는 성질." },
+                { num: 2, text: "시에서 소리의 반복이나 장단 등으로 인해 생기는 말의 가락." }
+            ]
+        };
+
+        const gridElement = document.getElementById('grid');
+
+        // 그리드 생성 함수
+        function createGrid() {
+            gridElement.innerHTML = '';
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    const cellData = gridData[r][c];
+                    const cellDiv = document.createElement('div');
+                    cellDiv.classList.add('cell');
+
+                    if (cellData === 0) {
+                        cellDiv.classList.add('blocked');
+                    } else {
+                        if (cellData.num) {
+                            const numSpan = document.createElement('span');
+                            numSpan.classList.add('cell-number');
+                            numSpan.innerText = cellData.num;
+                            cellDiv.appendChild(numSpan);
+                        }
+
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.maxLength = 1;
+                        input.dataset.row = r;
+                        input.dataset.col = c;
+                        
+                        // 입력 시 자동 다음 칸 이동 처리 (편의성)
+                        input.addEventListener('input', (e) => {
+                            if (e.target.value.length === 1) {
+                                focusNextInput(r, c);
+                            }
+                        });
+
+                        cellDiv.appendChild(input);
+                    }
+                    gridElement.appendChild(cellDiv);
+                }
+            }
+        }
+
+        // 힌트 출력 함수
+        function displayHints() {
+            const acrossUl = document.getElementById('across-hints');
+            const downUl = document.getElementById('down-hints');
+
+            hints.across.forEach(h => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>[${h.num}]</strong> ${h.text}`;
+                acrossUl.appendChild(li);
+            });
+
+            hints.down.forEach(h => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>[${h.num}]</strong> ${h.text}`;
+                downUl.appendChild(li);
+            });
+        }
+
+        // 입력 시 다음 칸 자동 포커스 이동
+        function focusNextInput(r, c) {
+            const inputs = Array.from(document.querySelectorAll('.cell input'));
+            const currentIndex = inputs.findIndex(input => 
+                parseInt(input.dataset.row) === r && parseInt(input.dataset.col) === c
+            );
+            if (currentIndex !== -1 && currentIndex + 1 < inputs.length) {
+                inputs[currentIndex + 1].focus();
+            }
+        }
+
+        // 정답 검사
+        function checkAnswers() {
+            const inputs = document.querySelectorAll('.cell input');
+            let isCorrect = true;
+            let isFilled = true;
+
+            inputs.forEach(input => {
+                const r = input.dataset.row;
+                const c = input.dataset.col;
+                const val = input.value.trim();
+
+                if (!val) {
+                    isFilled = false;
+                }
+
+                if (val !== gridData[r][c].char) {
+                    isCorrect = false;
+                }
+            });
+
+            const msgDiv = document.getElementById('result-message');
+            if (!isFilled) {
+                msgDiv.style.color = '#e67e22';
+                msgDiv.innerText = '⚠️ 아직 채워지지 않은 칸이 있습니다!';
+            } else if (isCorrect) {
+                msgDiv.style.color = '#27ae60';
+                msgDiv.innerText = '🎉 축하합니다! 모두 정답입니다!';
+            } else {
+                msgDiv.style.color = '#e74c3c';
+                msgDiv.innerText = '❌ 틀린 글자가 있습니다. 다시 확인해보세요!';
+            }
+        }
+
+        // 초기화
+        function resetGrid() {
+            document.querySelectorAll('.cell input').forEach(input => input.value = '');
+            const msgDiv = document.getElementById('result-message');
+            msgDiv.innerText = '';
+        }
+
+        // 실행
+        createGrid();
+        displayHints();
+    </script>
+</body>
+</html>
